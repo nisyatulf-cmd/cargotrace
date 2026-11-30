@@ -39,30 +39,6 @@
                 Masuk
             </button>
         </form>
-
-        <div class="mt-6 pt-5 border-t border-slate-200">
-            <p class="text-xs font-semibold tracking-wider text-slate-500 mb-2"><span class="uppercase">Akun Demo Siap Pakai</span> (Kata Sandi: <code class="font-bold text-slate-800">password123</code>)</p>
-            <div class="grid grid-cols-1 gap-2 text-xs">
-                <button type="button" onclick="fillDemo('admin@cargotrace.test')" class="text-left px-3 py-2 rounded-lg bg-slate-50 hover:bg-sky-50 border border-slate-200">
-                    <span class="font-semibold text-slate-800">Admin:</span> admin@cargotrace.test
-                </button>
-                <button type="button" onclick="fillDemo('operator@cargotrace.test')" class="text-left px-3 py-2 rounded-lg bg-slate-50 hover:bg-sky-50 border border-slate-200">
-                    <span class="font-semibold text-slate-800">Operator:</span> operator@cargotrace.test
-                </button>
-                <button type="button" onclick="fillDemo('customer1@cargotrace.test')" class="text-left px-3 py-2 rounded-lg bg-slate-50 hover:bg-sky-50 border border-slate-200">
-                    <span class="font-semibold text-slate-800">Pelanggan (Customer):</span> customer1@cargotrace.test
-                </button>
-            </div>
-        </div>
     </div>
 </div>
-
-@push('scripts')
-<script>
-function fillDemo(email) {
-    document.getElementById('email').value = email;
-    document.getElementById('password').value = 'password123';
-}
-</script>
-@endpush
 @endsection
