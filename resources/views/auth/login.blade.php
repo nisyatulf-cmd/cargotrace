@@ -39,6 +39,32 @@
                 Masuk
             </button>
         </form>
+
+        <div class="mt-6 pt-5 border-t border-slate-200">
+            <p class="text-xs font-semibold tracking-wider text-slate-500 uppercase mb-2">Pilih Akun</p>
+            <div class="grid grid-cols-1 gap-2 text-xs">
+                <button type="button" onclick="selectAccountEmail('admin@cargotrace.test')" class="text-left px-3 py-2 rounded-lg bg-slate-50 hover:bg-sky-50 border border-slate-200 transition">
+                    <span class="font-semibold text-slate-800">Admin:</span> admin@cargotrace.test
+                </button>
+                <button type="button" onclick="selectAccountEmail('operator@cargotrace.test')" class="text-left px-3 py-2 rounded-lg bg-slate-50 hover:bg-sky-50 border border-slate-200 transition">
+                    <span class="font-semibold text-slate-800">Operator:</span> operator@cargotrace.test
+                </button>
+                <button type="button" onclick="selectAccountEmail('customer1@cargotrace.test')" class="text-left px-3 py-2 rounded-lg bg-slate-50 hover:bg-sky-50 border border-slate-200 transition">
+                    <span class="font-semibold text-slate-800">Pelanggan (Customer):</span> customer1@cargotrace.test
+                </button>
+            </div>
+        </div>
     </div>
 </div>
+
+@push('scripts')
+<script>
+function selectAccountEmail(email) {
+    document.getElementById('email').value = email;
+    const passwordInput = document.getElementById('password');
+    passwordInput.value = '';
+    passwordInput.focus();
+}
+</script>
+@endpush
 @endsection

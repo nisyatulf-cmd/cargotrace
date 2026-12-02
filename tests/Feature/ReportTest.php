@@ -19,10 +19,11 @@ class ReportTest extends TestCase
 
         $response->assertOk();
         $response->assertDontSee('AKUN DEMO', false);
-        $response->assertDontSee('admin@cargotrace.test');
-        $response->assertDontSee('operator@cargotrace.test');
-        $response->assertDontSee('customer1@cargotrace.test');
         $response->assertDontSee('password123');
+        $response->assertSee('admin@cargotrace.test');
+        $response->assertSee('operator@cargotrace.test');
+        $response->assertSee('customer1@cargotrace.test');
+        $response->assertSee('selectAccountEmail', false);
     }
 
     public function test_admin_and_operator_can_access_reports_and_export_csv_while_customer_is_forbidden(): void
