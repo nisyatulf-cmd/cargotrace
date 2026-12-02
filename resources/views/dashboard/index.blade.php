@@ -19,7 +19,7 @@
                 Ringkasan pengiriman, pemantauan keterlambatan, dan pengelolaan kendala logistik global.
             </p>
         </div>
-        @if(auth()->user()->isStaff())
+        @if(auth()->user()->isOperator())
             <a href="{{ route('shipments.create') }}" class="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-white text-sky-700 hover:bg-sky-50 text-sm font-bold shadow-md transition hover:-translate-y-0.5">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
                 <span>Buat Pengiriman</span>

@@ -61,6 +61,14 @@ class ReportTest extends TestCase
         ]);
 
         // Admin & Operator can view reports page and see the sidebar link
+        $this->actingAs($admin)->get('/dashboard')
+            ->assertOk()
+            ->assertDontSee('Buat Pengiriman');
+
+        $this->actingAs($operator)->get('/dashboard')
+            ->assertOk()
+            ->assertSee('Buat Pengiriman');
+
         $this->actingAs($admin)->get('/reports')
             ->assertOk()
             ->assertSee('Laporan Kinerja Pengiriman')
