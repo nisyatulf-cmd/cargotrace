@@ -50,6 +50,10 @@ class ShipmentQueryService
             $query->where('carrier_id', $carrierId);
         }
 
+        if ($carrierMode = $request->input('carrier_mode')) {
+            $query->whereHas('carrier', fn (Builder $q) => $q->where('mode', $carrierMode));
+        }
+
         if ($originId = $request->input('origin_location_id')) {
             $query->where('origin_location_id', $originId);
         }

@@ -28,10 +28,10 @@
                 </select>
             </div>
             <div>
-                <label class="block text-sm font-medium text-slate-700 mb-1">Ekspedisi *</label>
+                <label class="block text-sm font-medium text-slate-700 mb-1">Ekspedisi &amp; Jalur Rute *</label>
                 <select name="carrier_id" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
                     @foreach($carriers as $carrier)
-                        <option value="{{ $carrier->id }}" @selected(old('carrier_id') == $carrier->id)>{{ $carrier->name }} ({{ $carrier->mode }})</option>
+                        <option value="{{ $carrier->id }}" @selected(old('carrier_id') == $carrier->id)>{{ $carrier->name }} — {{ $carrier->modeLabel() }} ({{ $carrier->mode }})</option>
                     @endforeach
                 </select>
             </div>

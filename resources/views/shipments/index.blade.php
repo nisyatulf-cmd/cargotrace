@@ -33,6 +33,13 @@
         @endforeach
     </select>
 
+    <select name="carrier_mode" class="rounded-lg border border-slate-300 px-3 py-2">
+        <option value="">Semua Jalur Rute</option>
+        @foreach($modes as $modeKey => $modeLabel)
+            <option value="{{ $modeKey }}" @selected(($filters['carrier_mode'] ?? '') === $modeKey)>{{ $modeLabel }} ({{ $modeKey }})</option>
+        @endforeach
+    </select>
+
     <select name="origin_location_id" class="rounded-lg border border-slate-300 px-3 py-2">
         <option value="">Semua Asal</option>
         @foreach($locations as $loc)
@@ -76,10 +83,24 @@
 
 <!-- Peta Pemantauan Pengiriman (Sesuai PPT: Leaflet + OpenStreetMap) -->
 <div class="bg-white rounded-2xl border border-sky-200 overflow-hidden shadow-sm mb-5">
-    <div class="px-5 py-3.5 bg-gradient-to-r from-sky-50 to-cyan-50 border-b border-sky-100 flex flex-wrap items-center justify-between gap-2">
+    <div class="px-5 py-3.5 bg-gradient-to-r from-sky-50 to-cyan-50 border-b border-sky-100 flex flex-wrap items-center justify-between gap-3">
         <div>
-            <h2 class="text-sm font-bold text-sky-900">Peta Lokasi &amp; Rute Pengiriman (Leaflet + OpenStreetMap)</h2>
-            <p class="text-xs text-slate-500">Geser peta dengan bebas, gunakan scroll/+/- untuk zoom, atau klik pin/nomor resi untuk melihat status, waktu, lokasi, dan rutenya.</p>
+            <h2 class="text-sm font-bold text-sky-900">Peta Lokasi &amp; Jalur Rute Pengiriman (Laut / Darat / Udara)</h2>
+            <p class="text-xs text-slate-500">Klik pin atau tombol pengiriman untuk melihat jalur rute yang ditempuh (Laut, Udara, Darat, atau Multimodal).</p>
+            <div class="flex flex-wrap items-center gap-2 mt-2 text-[11px] font-semibold">
+                <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-white border border-sky-200 text-sky-700">
+                    <span class="w-4 border-t-2 border-dashed border-sky-600"></span> Laut (SEA)
+                </span>
+                <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-white border border-indigo-200 text-indigo-700">
+                    <span class="w-4 border-t-2 border-dotted border-indigo-600"></span> Udara (AIR)
+                </span>
+                <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-white border border-emerald-200 text-emerald-700">
+                    <span class="w-4 border-t-2 border-solid border-emerald-600"></span> Darat (LAND)
+                </span>
+                <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-white border border-amber-200 text-amber-700">
+                    <span class="w-4 border-t-2 border-dashed border-amber-600"></span> Multimodal
+                </span>
+            </div>
         </div>
         <div class="flex flex-wrap items-center gap-2 text-xs font-medium">
             <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white border border-sky-200 text-sky-700">
@@ -93,6 +114,7 @@
             </button>
         </div>
     </div>
+    <div id="selectedRouteBanner" class="hidden px-5 py-2.5 bg-slate-900 text-white text-xs flex flex-wrap items-center justify-between gap-2"></div>
     <div id="shipmentsMap" class="h-96 w-full cursor-grab active:cursor-grabbing"></div>
     <div id="shipmentsQuickList" class="px-4 py-2.5 bg-sky-50/70 border-t border-sky-100 flex flex-wrap gap-2 text-xs"></div>
 </div>
@@ -123,8 +145,18 @@
                         <div class="text-xs text-slate-500">{{ $s->originLocation->city }} ke {{ $s->destinationLocation->city }}</div>
                     </td>
                     <td class="px-4 py-3">
-                        <div>{{ $s->carrier->name }}</div>
-                        <div class="text-xs text-slate-500">{{ $s->carrier->mode }}</div>
+                        <div class="font-medium text-slate-900">{{ $s->carrier->name }}</div>
+                        @php
+                            $modeBadgeClass = match($s->carrier->mode) {
+                                'AIR' => 'bg-indigo-50 text-indigo-700 border-indigo-200',
+                                'LAND' => 'bg-emerald-50 text-emerald-700 border-emerald-200',
+                                'MULTIMODAL' => 'bg-amber-50 text-amber-700 border-amber-200',
+                                default => 'bg-sky-50 text-sky-700 border-sky-200',
+                            };
+                        @endphp
+                        <span class="inline-flex mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-semibold border {{ $modeBadgeClass }}">
+                            {{ $s->carrier->modeLabel() }} ({{ $s->carrier->mode }})
+                        </span>
                     </td>
                     <td class="px-4 py-3 text-slate-700">{{ $s->customer->name }}</td>
                     <td class="px-4 py-3">
@@ -201,6 +233,18 @@ const listLayer = L.layerGroup().addTo(listMap);
 const selectedRouteLayer = L.layerGroup().addTo(listMap);
 const listMarkers = {};
 const quickContainer = document.getElementById('shipmentsQuickList');
+const selectedRouteBanner = document.getElementById('selectedRouteBanner');
+
+const ROUTE_MODE_STYLES = {
+    SEA: { label: 'Jalur Laut (SEA)', short: 'Laut', color: '#0284c7', dashArray: '8, 6', badgeBg: '#0284c7' },
+    AIR: { label: 'Jalur Udara (AIR)', short: 'Udara', color: '#6366f1', dashArray: '3, 6', badgeBg: '#4f46e5' },
+    LAND: { label: 'Jalur Darat (LAND)', short: 'Darat', color: '#059669', dashArray: null, badgeBg: '#059669' },
+    MULTIMODAL: { label: 'Jalur Multimodal (Gabungan)', short: 'Multimodal', color: '#d97706', dashArray: '10, 4, 2, 4', badgeBg: '#d97706' }
+};
+
+function getRouteStyle(mode) {
+    return ROUTE_MODE_STYLES[mode] || ROUTE_MODE_STYLES.SEA;
+}
 
 function drawSelectedRoute(item) {
     selectedRouteLayer.clearLayers();
@@ -208,19 +252,39 @@ function drawSelectedRoute(item) {
         return;
     }
 
+    const modeStyle = getRouteStyle(item.carrier_mode);
+
+    if (selectedRouteBanner) {
+        selectedRouteBanner.classList.remove('hidden');
+        selectedRouteBanner.innerHTML =
+            `<div><span class="font-bold text-sky-300">${item.shipment_number}</span> &bull; Rute: <strong>${item.route}</strong> &bull; Ekspedisi: <strong>${item.carrier}</strong></div>` +
+            `<div class="inline-flex items-center gap-2"><span class="px-2.5 py-0.5 rounded-full font-bold text-white" style="background:${modeStyle.badgeBg}">Rute Dipilih: ${modeStyle.label}</span></div>`;
+    }
+
     L.marker([item.origin_lat, item.origin_lng], { icon: createListPinIcon('#10b981') })
         .addTo(selectedRouteLayer)
-        .bindPopup(`<strong>Status:</strong> Asal (Origin)<br><strong>Lokasi:</strong> ${item.route.split(' -> ')[0]}<br><strong>Pengiriman:</strong> ${item.shipment_number}`);
+        .bindPopup(`<strong>Status:</strong> Asal (Origin)<br><strong>Lokasi:</strong> ${item.route.split(' -> ')[0]}<br><strong>Jalur:</strong> ${modeStyle.label}<br><strong>Pengiriman:</strong> ${item.shipment_number}`);
 
     L.marker([item.dest_lat, item.dest_lng], { icon: createListPinIcon('#1d4ed8') })
         .addTo(selectedRouteLayer)
-        .bindPopup(`<strong>Status:</strong> Tujuan (${item.status})<br><strong>Lokasi:</strong> ${item.route.split(' -> ')[1] || ''}<br><strong>Pengiriman:</strong> ${item.shipment_number}`);
+        .bindPopup(`<strong>Status:</strong> Tujuan (${item.status})<br><strong>Lokasi:</strong> ${item.route.split(' -> ')[1] || ''}<br><strong>Jalur:</strong> ${modeStyle.label}<br><strong>Pengiriman:</strong> ${item.shipment_number}`);
 
     L.polyline([[item.origin_lat, item.origin_lng], [item.lat, item.lng], [item.dest_lat, item.dest_lng]], {
-        color: item.is_delayed ? '#f59e0b' : '#0284c7',
-        weight: 3,
-        opacity: 0.85,
-        dashArray: '6, 6'
+        color: modeStyle.color,
+        weight: 3.5,
+        opacity: 0.9,
+        dashArray: modeStyle.dashArray
+    }).addTo(selectedRouteLayer);
+
+    const midLat = (item.origin_lat + item.dest_lat) / 2;
+    const midLng = (item.origin_lng + item.dest_lng) / 2;
+    L.marker([midLat, midLng], {
+        icon: L.divIcon({
+            className: '',
+            iconSize: [120, 24],
+            iconAnchor: [60, 12],
+            html: `<div style="background:${modeStyle.badgeBg};color:#fff;font-size:11px;font-weight:700;padding:2px 8px;border-radius:9999px;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.25);white-space:nowrap;text-align:center;">${modeStyle.label}</div>`
+        })
     }).addTo(selectedRouteLayer);
 }
 
@@ -231,10 +295,13 @@ function renderListMap(items) {
     // Simpan koordinat asli & konsisten dari database
     items.forEach(item => {
         const pinColor = item.is_delayed ? '#f59e0b' : '#0ea5e9';
+        const modeStyle = getRouteStyle(item.carrier_mode);
         const marker = L.marker([item.lat, item.lng], { icon: createListPinIcon(pinColor) })
             .addTo(listLayer)
             .bindPopup(
                 `<strong>${item.shipment_number}</strong><br>` +
+                `<strong>Jalur Rute:</strong> ${modeStyle.label}<br>` +
+                `<strong>Ekspedisi:</strong> ${item.carrier}<br>` +
                 `<strong>Status:</strong> ${item.status}<br>` +
                 `<strong>Lokasi:</strong> ${item.location}<br>` +
                 `<strong>Waktu:</strong> ${item.time || '-'}<br>` +
@@ -252,7 +319,7 @@ function renderListMap(items) {
             const btn = document.createElement('button');
             btn.type = 'button';
             btn.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-sky-200 hover:bg-sky-100 text-sky-800 font-medium transition';
-            btn.innerHTML = `<span class="h-2 w-2 rounded-full ${item.is_delayed ? 'bg-amber-500' : 'bg-sky-500'}"></span><span>${item.shipment_number} (${item.route})</span>`;
+            btn.innerHTML = `<span class="h-2 w-2 rounded-full ${item.is_delayed ? 'bg-amber-500' : 'bg-sky-500'}"></span><span>${item.shipment_number} (${item.route})</span><span class="px-1.5 py-0.5 rounded text-[10px] font-bold text-white" style="background:${modeStyle.badgeBg}">${modeStyle.short}</span>`;
             btn.onclick = () => focusShipmentPin(item.id);
             quickContainer.appendChild(btn);
         }
@@ -272,6 +339,10 @@ function focusShipmentPin(id) {
 
 function resetShipmentsMap() {
     selectedRouteLayer.clearLayers();
+    if (selectedRouteBanner) {
+        selectedRouteBanner.classList.add('hidden');
+        selectedRouteBanner.innerHTML = '';
+    }
     listMap.setView([15, 70], 2, { animate: true });
 }
 </script>

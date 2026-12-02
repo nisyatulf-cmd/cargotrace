@@ -56,6 +56,8 @@ class ShipmentController extends Controller
                     'time' => optional($s->updated_at)->format('Y-m-d H:i'),
                     'route' => ($s->originLocation?->code ?? '?') . ' -> ' . ($s->destinationLocation?->code ?? '?'),
                     'carrier' => $s->carrier?->name ?? '-',
+                    'carrier_mode' => $s->carrier?->mode ?? 'SEA',
+                    'carrier_mode_label' => $s->carrier?->modeLabel() ?? 'Jalur Laut',
                     'is_delayed' => (bool) $s->is_delayed,
                     'lat' => (float) $lat,
                     'lng' => (float) $lng,
@@ -76,6 +78,7 @@ class ShipmentController extends Controller
             'carriers' => Carrier::query()->orderBy('name')->get(),
             'locations' => Location::query()->orderBy('name')->get(),
             'statuses' => Shipment::STATUSES,
+            'modes' => Carrier::MODE_LABELS,
             'filters' => $request->all(),
         ]);
     }
@@ -200,7 +203,7 @@ class ShipmentController extends Controller
     {
         $this->authorize('view', $shipment);
 
-        $shipment->load(['originLocation', 'destinationLocation', 'trackingEvents']);
+        $shipment->load(['carrier', 'originLocation', 'destinationLocation', 'trackingEvents']);
 
         $events = $shipment->trackingEvents
             ->filter(fn ($e) => $e->latitude !== null && $e->longitude !== null)
@@ -218,6 +221,8 @@ class ShipmentController extends Controller
         return response()->json([
             'success' => true,
             'updated_at' => now()->format('H:i:s'),
+            'carrier_mode' => $shipment->carrier?->mode ?? 'SEA',
+            'carrier_mode_label' => $shipment->carrier?->modeLabel() ?? 'Jalur Laut',
             'current_status' => $shipment->current_status,
             'current_location_name' => $shipment->current_location_name ?? 'Asal',
             'current_latitude' => $shipment->current_latitude !== null ? (float) $shipment->current_latitude : null,

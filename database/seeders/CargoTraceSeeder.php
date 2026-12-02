@@ -109,6 +109,14 @@ class CargoTraceSeeder extends Seeder
             'is_active' => true,
         ]);
 
+        $landCarrier = Carrier::query()->updateOrCreate(['code' => 'NUSA-TRUCK'], [
+            'name' => 'Nusantara Land Express',
+            'mode' => 'LAND',
+            'contact_email' => 'dispatch@nusalogistics-demo.test',
+            'contact_phone' => '+62-21-555-0888',
+            'is_active' => true,
+        ]);
+
         // 4. Global Locations (Real coordinates)
         $jkt = Location::query()->updateOrCreate(['code' => 'IDJKT'], [
             'name' => 'Port of Tanjung Priok',

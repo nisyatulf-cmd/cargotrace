@@ -5,9 +5,20 @@
 @section('content')
 <div class="flex flex-wrap items-start justify-between gap-4 mb-6">
     <div>
-        <div class="flex items-center gap-3">
+        <div class="flex flex-wrap items-center gap-3">
             <h1 class="text-2xl font-bold text-slate-900">{{ $shipment->shipment_number }}</h1>
             <span class="px-3 py-1 rounded-full text-xs font-bold bg-sky-100 text-sky-800">{{ $shipment->current_status }}</span>
+            @php
+                $routeBadgeClass = match($shipment->carrier->mode) {
+                    'AIR' => 'bg-indigo-100 text-indigo-800',
+                    'LAND' => 'bg-emerald-100 text-emerald-800',
+                    'MULTIMODAL' => 'bg-amber-100 text-amber-800',
+                    default => 'bg-cyan-100 text-cyan-800',
+                };
+            @endphp
+            <span class="px-3 py-1 rounded-full text-xs font-bold {{ $routeBadgeClass }}">
+                {{ $shipment->carrier->modeLabel() }} ({{ $shipment->carrier->mode }})
+            </span>
             @if($shipment->is_delayed)
                 <span class="px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800">TERLAMBAT &bull; {{ $shipment->delay_severity }} (+{{ $shipment->delay_hours }} jam)</span>
             @else
@@ -18,7 +29,7 @@
             {{ $shipment->originLocation->name }} ({{ $shipment->originLocation->code }})
             &rarr;
             {{ $shipment->destinationLocation->name }} ({{ $shipment->destinationLocation->code }})
-            &bull; Ekspedisi: <strong>{{ $shipment->carrier->name }}</strong> ({{ $shipment->carrier->mode }})
+            &bull; Ekspedisi: <strong>{{ $shipment->carrier->name }}</strong> ({{ $shipment->carrier->modeLabel() }})
             &bull; Pelanggan: <strong>{{ $shipment->customer->name }}</strong>
         </p>
     </div>
@@ -35,12 +46,22 @@
     <div class="lg:col-span-2 bg-white rounded-xl border border-slate-200 overflow-hidden">
         <div class="px-5 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
             <div>
-                <h2 class="text-sm font-semibold text-slate-800">Peta Rute &amp; Titik Pelacakan (Leaflet + OpenStreetMap)</h2>
-                <div class="flex flex-wrap items-center gap-3 text-[11px] text-slate-500 mt-1">
+                <div class="flex flex-wrap items-center gap-2">
+                    <h2 class="text-sm font-semibold text-slate-800">Peta Rute &amp; Titik Pelacakan (Leaflet + OpenStreetMap)</h2>
+                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold {{ $routeBadgeClass }}">
+                        Rute Diambil: {{ $shipment->carrier->modeLabel() }} ({{ $shipment->carrier->mode }})
+                    </span>
+                </div>
+                <div class="flex flex-wrap items-center gap-3 text-[11px] text-slate-500 mt-1.5">
                     <span class="inline-flex items-center gap-1"><span class="h-2.5 w-2.5 rounded-full bg-emerald-500"></span> Asal (Origin)</span>
                     <span class="inline-flex items-center gap-1"><span class="h-2.5 w-2.5 rounded-full bg-sky-500"></span> Titik Perjalanan</span>
                     <span class="inline-flex items-center gap-1"><span class="h-2.5 w-2.5 rounded-full bg-rose-500"></span> Kendala</span>
                     <span class="inline-flex items-center gap-1"><span class="h-2.5 w-2.5 rounded-full bg-blue-700"></span> Tujuan (Destination)</span>
+                    <span class="text-slate-300">|</span>
+                    <span class="inline-flex items-center gap-1 text-sky-700 font-medium"><span class="w-3.5 border-t-2 border-dashed border-sky-600"></span> Laut</span>
+                    <span class="inline-flex items-center gap-1 text-indigo-700 font-medium"><span class="w-3.5 border-t-2 border-dotted border-indigo-600"></span> Udara</span>
+                    <span class="inline-flex items-center gap-1 text-emerald-700 font-medium"><span class="w-3.5 border-t-2 border-solid border-emerald-600"></span> Darat</span>
+                    <span class="inline-flex items-center gap-1 text-amber-700 font-medium"><span class="w-3.5 border-t-2 border-dashed border-amber-600"></span> Multimodal</span>
                 </div>
             </div>
             <div class="flex items-center gap-3 text-xs text-slate-500">
@@ -324,30 +345,56 @@ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
 }).addTo(map);
 
 const routeLayer = L.layerGroup().addTo(map);
+const initialCarrierMode = @json($shipment->carrier->mode);
+const carrierName = @json($shipment->carrier->name);
 
-function renderShipmentRoute(eventList, currentLat, currentLng, currentLocName, currentStatus) {
+const ROUTE_MODE_STYLES = {
+    SEA: { label: 'Jalur Laut (SEA)', color: '#0284c7', dashArray: '8, 6', badgeBg: '#0284c7' },
+    AIR: { label: 'Jalur Udara (AIR)', color: '#6366f1', dashArray: '3, 6', badgeBg: '#4f46e5' },
+    LAND: { label: 'Jalur Darat (LAND)', color: '#059669', dashArray: null, badgeBg: '#059669' },
+    MULTIMODAL: { label: 'Jalur Multimodal', color: '#d97706', dashArray: '10, 4, 2, 4', badgeBg: '#d97706' }
+};
+
+function renderShipmentRoute(eventList, currentLat, currentLng, currentLocName, currentStatus, carrierMode = initialCarrierMode) {
     routeLayer.clearLayers();
     const points = [];
+    const modeStyle = ROUTE_MODE_STYLES[carrierMode] || ROUTE_MODE_STYLES.SEA;
 
     L.marker([origin.lat, origin.lng], { icon: createPinIcon('#10b981') })
         .addTo(routeLayer)
-        .bindPopup(`<strong>Status:</strong> Asal (Origin)<br><strong>Lokasi:</strong> ${origin.name}<br><strong>Waktu:</strong> ${origin.time}`);
+        .bindPopup(`<strong>Status:</strong> Asal (Origin)<br><strong>Jalur Rute:</strong> ${modeStyle.label}<br><strong>Lokasi:</strong> ${origin.name}<br><strong>Waktu:</strong> ${origin.time}`);
     points.push([origin.lat, origin.lng]);
 
     eventList.forEach(ev => {
         points.push([ev.lat, ev.lng]);
         L.marker([ev.lat, ev.lng], { icon: createPinIcon(ev.is_exception ? '#e11d48' : '#0ea5e9') })
             .addTo(routeLayer)
-            .bindPopup(`<strong>Status:</strong> ${ev.status}${ev.is_exception ? ' (Exception)' : ''}<br><strong>Lokasi:</strong> ${ev.location}<br><strong>Waktu:</strong> ${ev.time}`);
+            .bindPopup(`<strong>Status:</strong> ${ev.status}${ev.is_exception ? ' (Exception)' : ''}<br><strong>Jalur Rute:</strong> ${modeStyle.label}<br><strong>Lokasi:</strong> ${ev.location}<br><strong>Waktu:</strong> ${ev.time}`);
     });
 
     L.marker([dest.lat, dest.lng], { icon: createPinIcon('#1d4ed8') })
         .addTo(routeLayer)
-        .bindPopup(`<strong>Status:</strong> Tujuan (${currentStatus})<br><strong>Lokasi:</strong> ${dest.name}<br><strong>Waktu Target/ETA:</strong> ${dest.time}`);
+        .bindPopup(`<strong>Status:</strong> Tujuan (${currentStatus})<br><strong>Jalur Rute:</strong> ${modeStyle.label}<br><strong>Lokasi:</strong> ${dest.name}<br><strong>Waktu Target/ETA:</strong> ${dest.time}`);
     points.push([dest.lat, dest.lng]);
 
     if (points.length >= 2) {
-        L.polyline(points, { color: '#0284c7', weight: 3, dashArray: '6, 6' }).addTo(routeLayer);
+        L.polyline(points, { color: modeStyle.color, weight: 3.5, opacity: 0.9, dashArray: modeStyle.dashArray }).addTo(routeLayer);
+
+        const midIdx = Math.floor(points.length / 2);
+        const pA = points[Math.max(0, midIdx - 1)];
+        const pB = points[midIdx];
+        const midLat = (pA[0] + pB[0]) / 2;
+        const midLng = (pA[1] + pB[1]) / 2;
+        L.marker([midLat, midLng], {
+            icon: L.divIcon({
+                className: '',
+                iconSize: [140, 24],
+                iconAnchor: [70, 12],
+                html: `<div style="background:${modeStyle.badgeBg};color:#fff;font-size:11px;font-weight:700;padding:2px 8px;border-radius:9999px;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.25);white-space:nowrap;text-align:center;">${modeStyle.label}</div>`
+            })
+        })
+            .addTo(routeLayer)
+            .bindPopup(`<strong>Jalur Rute:</strong> ${modeStyle.label}<br><strong>Ekspedisi:</strong> ${carrierName}`);
     }
 }
 
@@ -360,7 +407,8 @@ renderShipmentRoute(
     {{ $shipment->current_latitude ?? 'null' }},
     {{ $shipment->current_longitude ?? 'null' }},
     @json($shipment->current_location_name ?? 'Asal'),
-    @json($shipment->current_status)
+    @json($shipment->current_status),
+    initialCarrierMode
 );
 
 async function refreshLiveRoute() {
@@ -369,7 +417,7 @@ async function refreshLiveRoute() {
         if (!res.ok) return;
         const json = await res.json();
         if (json.success && Array.isArray(json.events)) {
-            renderShipmentRoute(json.events, json.current_latitude, json.current_longitude, json.current_location_name, json.current_status);
+            renderShipmentRoute(json.events, json.current_latitude, json.current_longitude, json.current_location_name, json.current_status, json.carrier_mode || initialCarrierMode);
             const locEl = document.getElementById('liveCurrentLocation');
             if (locEl && json.current_location_name) locEl.textContent = json.current_location_name;
         }
