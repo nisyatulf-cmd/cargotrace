@@ -5,6 +5,7 @@ use App\Http\Controllers\Web\AdminController;
 use App\Http\Controllers\Web\AuthController;
 use App\Http\Controllers\Web\DashboardController;
 use App\Http\Controllers\Web\NotificationController;
+use App\Http\Controllers\Web\ReportController;
 use App\Http\Controllers\Web\ShipmentController;
 use Illuminate\Support\Facades\Route;
 
@@ -73,8 +74,10 @@ Route::middleware('auth')->group(function () {
     Route::get('/web-api/external/geocode', [ExternalApiController::class, 'geocode'])->name('web-api.geocode');
     Route::get('/web-api/external/weather', [ExternalApiController::class, 'weather'])->name('web-api.weather');
 
-    // Staff Operational Master Data (Carriers, Locations, Exceptions)
+    // Staff Operational Master Data (Carriers, Locations, Exceptions, Reports)
     Route::middleware('role:admin,operator')->group(function () {
+        Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
+        Route::get('/reports/export-csv', [ReportController::class, 'exportCsv'])->name('reports.exportCsv');
         Route::get('/exceptions', [AdminController::class, 'exceptions'])->name('exceptions.index');
         Route::get('/carriers', [AdminController::class, 'carriers'])->name('carriers.index');
         Route::post('/carriers', [AdminController::class, 'storeCarrier'])->name('carriers.store');

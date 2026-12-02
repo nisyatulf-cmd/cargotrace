@@ -67,6 +67,10 @@
                 </a>
                 @if(auth()->user()->isStaff())
                     <div class="pt-4 pb-1 px-3 text-[10px] font-bold uppercase tracking-widest text-sky-100/80">Operasional</div>
+                    <a href="{{ route('reports.index') }}" class="{{ $navLinkClass(request()->routeIs('reports.*')) }}">
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                        <span>Laporan</span>
+                    </a>
                     <a href="{{ route('exceptions.index') }}" class="{{ $navLinkClass(request()->routeIs('exceptions.*')) }}">
                         <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86l-7.5 13A1 1 0 003.65 18.5h16.7a1 1 0 00.86-1.5l-7.5-13a1 1 0 00-1.72 0z"/></svg>
                         <span>Kendala</span>
